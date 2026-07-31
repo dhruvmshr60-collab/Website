@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ephemeris — a quiet chart of the sky</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=Cinzel:wght@500;600&family=Work+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --void: #0a0c1c;
+    --void-2: #10142c;
+    --panel: #141833;
+    --line: rgba(201,164,76,0.22);
+    --gold: #c9a44c;
+    --gold-soft: #e3c988;
+    --plum: #6f5590;
+    --ink: #e9e6f2;
+    --ink-dim: #8d8aa8;
+    --water: #4c7ea4;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  html{scroll-behavior:smooth;}
+  body{
+    background: radial-gradient(ellipse at 50% -10%, #1a1f45 0%, var(--void) 55%);
+    color: var(--ink);
+    font-family:'Work Sans', sans-serif;
+    font-weight:300;
+    min-height:100vh;
+    overflow-x:hidden;
+    position:relative;
+  }
+  .stars{
+    position:fixed; inset:0; z-index:0; pointer-events:none;
+  }
+  .star{
+    position:absolute; background:#fff; border-radius:50%;
+    animation: twinkle var(--dur) ease-in-out infinite;
+    opacity:0.3;
+  }
+  @keyframes twinkle{
+    0%,100%{opacity:0.15;}
+    50%{opacity:0.9;}
+  }
+  @media (prefers-reduced-motion: reduce){
+    .star{animation:none; opacity:0.5;}
+    *{animation-duration:0.01ms !important; transition-duration:0.01ms !important;}
+  }
+
+  header{
+    position:relative; z-index:2;
+    text-align:center;
+    padding: 4.5rem 1.5rem 2rem;
+  }
+  .eyebrow{
+    font-family:'Cinzel', serif;
+    letter-spacing:0.35em;
+    font-size:0.7rem;
+    color: var(--gold-soft);
+    text-transform:uppercase;
+  }
+  h1{
+    font-family:'Cormorant Garamond', serif;
+    font-weight:500;
+    font-size: clamp(2.6rem, 7vw, 4.6rem);
+    margin-top:0.6rem;
+    letter-spacing:0.01em;
+  }
+  h1 em{
+    font-style:italic;
+    color: var(--gold-soft);
+  }
+  .sub{
+    font-family:'Cormorant Garamond', serif;
+    font-style:italic;
+    font-size:1.15rem;
+    color: var(--ink-dim);
+    max-width:38ch;
+    margin: 0.9rem auto 0;
+    line-height:1.5;
+  }
+
+  main{position:relative; z-index:2; max-width:920px; margin:0 auto; padding: 1rem 1.5rem 6rem;}
+
+  /* --- Wheel: signature element --- */
+  .wheel-section{
+    display:flex; flex-direction:column; align-items:center;
+    padding: 2rem 0 3rem;
+  }
+  .wheel-wrap{
+    position:relative;
+    width:min(420px, 86vw);
+    height:min(420px, 86vw);
+  }
+  svg.wheel{ width:100%; height:100%; overflow:visible; transition: transform 1.1s cubic-bezier(.16,.84,.32,1); }
+  .wedge{
+    fill: transparent;
+    stroke: var(--line);
+    stroke-width:1;
+    cursor:pointer;
+    transition: fill 0.3s ease;
+  }
+  .wedge:hover{ fill: rgba(201,164,76,0.08); }
+  .wedge.active{ fill: rgba(201,164,76,0.16); }
+  .wedge-symbol{
+    font-family:'Cinzel', serif;
+    fill: var(--ink-dim);
+    font-size:20px;
+    text-anchor:middle;
+    dominant-baseline:middle;
+    pointer-events:none;
+    transition: fill 0.3s ease, opacity 0.3s ease;
+  }
+  .wedge-symbol.active{ fill: var(--gold-soft); }
+  .wheel-ring{ fill:none; stroke:var(--line); stroke-width:1; }
+  .wheel-center{
+    position:absolute; top:50%; left:50%; transform:translate(-50%,-50%);
+    width:38%; height:38%; border-radius:50%;
+    background: radial-gradient(circle at 40% 30%, #1e2350, #0d0f24 75%);
+    border: 1px solid var(--line);
+    display:flex; align-items:center; justify-content:center;
+    flex-direction:column;
+    text-align:center;
+    padding: 0.5rem;
+  }
+  .wheel-center .glyph{ font-family:'Cinzel', serif; font-size: clamp(1.6rem,4vw,2.2rem); color: var(--gold-soft); }
+  .wheel-center .name{ font-family:'Cormorant Garamond', serif; font-size: 1.05rem; margin-top:0.15rem; color: var(--ink-dim); font-style:italic;}
+
+  .date-form{
+    margin-top: 2.2rem;
+    display:flex; gap:0.6rem; align-items:center; flex-wrap:wrap; justify-content:center;
+  }
+  .date-form label{ font-size:0.8rem; color:var(--ink-dim); letter-spacing:0.05em; }
+  input[type=date]{
+    background: var(--panel);
+    border: 1px solid var(--line);
+    color: var(--ink);
+    font-family:'Work Sans', sans-serif;
+    padding: 0.55rem 0.8rem;
+    border-radius: 3px;
+    font-size:0.9rem;
+  }
+  input[type=date]:focus, button:focus{ outline: 2px solid var(--gold-soft); outline-offset:2px; }
+  button{
+    background: transparent;
+    border: 1px solid var(--gold);
+    color: var(--gold-soft);
+    padding: 0.55rem 1.3rem;
+    font-family:'Cinzel', serif;
+    font-size:0.72rem;
+    letter-spacing:0.15em;
+    text-transform:uppercase;
+    border-radius:3px;
+    cursor:pointer;
+    transition: background 0.25s ease, color 0.25s ease;
+  }
+  button:hover{ background: var(--gold); color: #1a1420; }
+
+  /* --- panels --- */
+  .divider{
+    display:flex; align-items:center; gap:1rem;
+    margin: 3.5rem 0 1.6rem;
+    color: var(--ink-dim);
+  }
+  .divider::before, .divider::after{
+    content:''; flex:1; height:1px; background: var(--line);
+  }
+  .divider span{
+    font-family:'Cinzel', serif; font-size:0.7rem; letter-spacing:0.3em; text-transform:uppercase;
+  }
+
+  .panel{
+    background: linear-gradient(180deg, var(--panel), var(--void-2));
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 1.8rem 2rem;
+  }
+
+  .reading-grid{
+    display:grid; grid-template-columns: repeat(3, 1fr);
+    gap: 1.2rem;
+    margin-top:1.4rem;
+  }
+  @media(max-width:640px){ .reading-grid{ grid-template-columns:1fr; } }
+  .reading-card{
+    border-top: 1px solid var(--gold);
+    padding-top: 0.8rem;
+  }
+  .reading-card h3{
+    font-family:'Cinzel', serif; font-size:0.7rem; letter-spacing:0.2em; text-transform:uppercase; color:var(--gold-soft);
+    margin-bottom:0.5rem;
+  }
+  .reading-card p{ font-size:0.95rem; line-height:1.6; color:var(--ink); }
+
+  .meta-row{
+    display:flex; gap:2rem; flex-wrap:wrap;
+    margin-top:1.6rem; padding-top:1.4rem; border-top:1px dashed var(--line);
+  }
+  .meta-item{ font-size:0.82rem; color:var(--ink-dim); }
+  .meta-item b{ color: var(--ink); font-weight:500; display:block; font-family:'Cormorant Garamond', serif; font-size:1.05rem; margin-top:0.15rem; }
+
+  /* --- moon --- */
+  .moon-row{ display:flex; align-items:center; gap:1.6rem; flex-wrap:wrap; }
+  .moon-disc{
+    width:64px; height:64px; border-radius:50%;
+    position:relative; flex-shrink:0;
+    background:#e9e6f2;
+    box-shadow: 0 0 24px rgba(233,230,242,0.25);
+  }
+  .moon-shadow{
+    position:absolute; inset:0; border-radius:50%;
+    background: var(--void-2);
+  }
+  .moon-text b{ font-family:'Cormorant Garamond', serif; font-size:1.3rem; font-weight:500; display:block; }
+  .moon-text span{ color:var(--ink-dim); font-size:0.85rem; }
+
+  /* --- compatibility --- */
+  .compat-form{ display:flex; gap:1rem; flex-wrap:wrap; align-items:end; margin-top:1rem; }
+  select{
+    background: var(--panel);
+    border:1px solid var(--line);
+    color:var(--ink);
+    padding:0.55rem 0.8rem;
+    border-radius:3px;
+    font-family:'Work Sans', sans-serif;
+    font-size:0.9rem;
+  }
+  .compat-result{
+    margin-top:1.6rem;
+    display:none;
+  }
+  .compat-result.show{ display:block; }
+  .compat-score{
+    font-family:'Cormorant Garamond', serif;
+    font-size:2.4rem;
+    color: var(--gold-soft);
+  }
+  .compat-bar{
+    height:3px; background:var(--line); border-radius:2px; margin:0.6rem 0 1rem; overflow:hidden;
+  }
+  .compat-bar-fill{
+    height:100%; background: linear-gradient(90deg, var(--plum), var(--gold));
+    width:0%; transition: width 1s cubic-bezier(.16,.84,.32,1);
+  }
+
+  footer{
+    position:relative; z-index:2;
+    text-align:center; padding: 2rem 1.5rem 3rem;
+    color: var(--ink-dim); font-size:0.75rem; letter-spacing:0.05em;
+  }
+</style>
+</head>
+<body>
+
+<div class="stars" id="stars"></div>
+
+<header>
+  <div class="eyebrow">A private ephemeris</div>
+  <h1>Read the <em>sky</em><br>as it stands today</h1>
+  <p class="sub">Choose your sign on the wheel, or enter a birth date — the chart below updates to match.</p>
+</header>
+
+<main>
+
+  <section class="wheel-section">
+    <div class="wheel-wrap">
+      <div id="wheelRotor">
+        <svg class="wheel" viewBox="0 0 300 300" id="wheelSvg">
+          <circle class="wheel-ring" cx="150" cy="150" r="148"></circle>
+          <circle class="wheel-ring" cx="150" cy="150" r="108"></circle>
+          <g id="wedges"></g>
+        </svg>
+      </div>
+      <div class="wheel-center">
+        <div class="glyph" id="centerGlyph">✧</div>
+        <div class="name" id="centerName">Select a sign</div>
+      </div>
+    </div>
+
+    <div class="date-form">
+      <label for="bday">Or enter a birth date —</label>
+      <input type="date" id="bday">
+      <button id="chartBtn">Cast chart</button>
+    </div>
+  </section>
+
+  <div class="divider"><span>Today's reading</span></div>
+  <section class="panel" id="readingPanel">
+    <div id="readingIntro" style="color:var(--ink-dim); font-family:'Cormorant Garamond', serif; font-style:italic; font-size:1.05rem;">
+      Choose a sign above to draw today's reading.
+    </div>
+    <div class="reading-grid" id="readingGrid" style="display:none;"></div>
+    <div class="meta-row" id="metaRow" style="display:none;"></div>
+  </section>
+
+  <div class="divider"><span>Tonight's moon</span></div>
+  <section class="panel moon-row">
+    <div class="moon-disc"><div class="moon-shadow" id="moonShadow"></div></div>
+    <div class="moon-text">
+      <b id="moonPhaseName">—</b>
+      <span id="moonPhaseDetail">Calculating position…</span>
+    </div>
+  </section>
+
+  <div class="divider"><span>Compatibility</span></div>
+  <section class="panel">
+    <p style="color:var(--ink-dim); font-size:0.9rem;">Compare two signs by element and quality.</p>
+    <div class="compat-form">
+      <div>
+        <label style="display:block; font-size:0.75rem; color:var(--ink-dim); margin-bottom:0.3rem;">First sign</label>
+        <select id="compatA"></select>
+      </div>
+      <div>
+        <label style="display:block; font-size:0.75rem; color:var(--ink-dim); margin-bottom:0.3rem;">Second sign</label>
+        <select id="compatB"></select>
+      </div>
+      <button id="compatBtn">Compare</button>
+    </div>
+    <div class="compat-result" id="compatResult">
+      <div class="compat-score" id="compatScore">—</div>
+      <div class="compat-bar"><div class="compat-bar-fill" id="compatBarFill"></div></div>
+      <p id="compatText" style="line-height:1.6; font-size:0.95rem;"></p>
+    </div>
+  </section>
+
+</main>
+
+<footer>Ephemeris · for reflection and delight, not prediction</footer>
+
+<script>
+// ---------- data ----------
+const SIGNS = [
+  {name:'Aries', glyph:'♈', start:[3,21], end:[4,19], element:'Fire', quality:'Cardinal', ruler:'Mars'},
+  {name:'Taurus', glyph:'♉', start:[4,20], end:[5,20], element:'Earth', quality:'Fixed', ruler:'Venus'},
+  {name:'Gemini', glyph:'♊', start:[5,21], end:[6,20], element:'Air', quality:'Mutable', ruler:'Mercury'},
+  {name:'Cancer', glyph:'♋', start:[6,21], end:[7,22], element:'Water', quality:'Cardinal', ruler:'Moon'},
+  {name:'Leo', glyph:'♌', start:[7,23], end:[8,22], element:'Fire', quality:'Fixed', ruler:'Sun'},
+  {name:'Virgo', glyph:'♍', start:[8,23], end:[9,22], element:'Earth', quality:'Mutable', ruler:'Mercury'},
+  {name:'Libra', glyph:'♎', start:[9,23], end:[10,22], element:'Air', quality:'Cardinal', ruler:'Venus'},
+  {name:'Scorpio', glyph:'♏', start:[10,23], end:[11,21], element:'Water', quality:'Fixed', ruler:'Pluto'},
+  {name:'Sagittarius', glyph:'♐', start:[11,22], end:[12,21], element:'Fire', quality:'Mutable', ruler:'Jupiter'},
+  {name:'Capricorn', glyph:'♑', start:[12,22], end:[1,19], element:'Earth', quality:'Cardinal', ruler:'Saturn'},
+  {name:'Aquarius', glyph:'♒', start:[1,20], end:[2,18], element:'Air', quality:'Fixed', ruler:'Uranus'},
+  {name:'Pisces', glyph:'♓', start:[2,19], end:[3,20], element:'Water', quality:'Mutable', ruler:'Neptune'},
+];
+
+const PHRASES = {
+  general: [
+    "A conversation you've been avoiding turns out easier than expected — begin it before noon.",
+    "Something you organized quietly last week starts paying off today, mostly unnoticed by anyone but you.",
+    "The day rewards patience over speed; the slower path gets you there with less to undo.",
+    "An old idea resurfaces in a new context. Give it a second look before dismissing it again.",
+    "You'll notice a small discrepancy between what was promised and what's delivered. Trust the noticing.",
+    "A minor inconvenience turns out to be a redirect worth taking.",
+    "Someone asks for your opinion who doesn't usually. Give it plainly.",
+    "The urge to overexplain is strong today. Say the short version first.",
+    "A plan changes at the last minute; the new version suits you better than the original.",
+    "You're more persuasive than usual before 3pm — use it deliberately, not by accident.",
+  ],
+  love: [
+    "A gesture lands better than words would today — make it, don't announce it.",
+    "Someone is waiting for you to go first. Consider going first.",
+    "An old pattern in how you argue tries to repeat itself. Interrupt it once, on purpose.",
+    "Distance, not closeness, is what a relationship needs from you today.",
+    "A compliment you almost don't give would have mattered more than you think.",
+    "You're better at listening than talking today — let that be the whole strategy.",
+    "Something said lightly is meant seriously. Ask instead of assuming.",
+    "A reunion, planned or accidental, resolves something left open for a while.",
+  ],
+  career: [
+    "A task you've deferred takes a fraction of the time you feared once you start.",
+    "Someone senior notices something small you did well — say thank you and move on.",
+    "A number needs checking twice today before it goes anywhere further.",
+    "The meeting that seems least important turns out to matter most by Friday.",
+    "You'll be tempted to volunteer for more than you should. Pick one thing.",
+    "A collaborator needs less oversight than you're giving them. Step back a little.",
+    "An email drafted in frustration is better sent tomorrow.",
+    "Your instincts about a plan's timeline are right — say so before it's finalized.",
+  ]
+};
+
+const COMPAT_MATRIX = {
+  'Fire-Fire': [88, "Two fires make a bonfire — exciting, fast, and prone to burning through things quickly. Good as long as someone tends the flame."],
+  'Fire-Earth': [58, "Fire wants to move, Earth wants to build. Workable if fire slows down and earth loosens its grip."],
+  'Fire-Air': [90, "Air feeds fire — this pairing tends to be lively, talkative, and mutually energizing."],
+  'Fire-Water': [50, "Steam or ash, depending on the day. Needs real effort to avoid extremes."],
+  'Earth-Earth': [82, "Steady, practical, unhurried — this pairing builds things that last, if it doesn't get too rigid."],
+  'Earth-Air': [55, "Earth wants a plan, air wants to explore. Interesting friction if both stay curious."],
+  'Earth-Water': [87, "Earth gives water a bank to run along; water keeps earth from hardening. A classic, grounded match."],
+  'Air-Air': [80, "Fast, clever, a little detached — great conversation, occasionally short on follow-through."],
+  'Air-Water': [55, "Air analyzes what water feels. Needs translation on both sides, but it's learnable."],
+  'Water-Water': [85, "Deep, intuitive, sometimes overwhelming — this pairing understands each other almost too well."],
+};
+
+// ---------- helpers ----------
+function dateToSign(month, day){
+  for(const s of SIGNS){
+    const [sm, sd] = s.start, [em, ed] = s.end;
+    if(sm > em){ // wraps year (Capricorn)
+      if((month===sm && day>=sd) || (month===em && day<=ed)) return s;
+    } else {
+      if((month===sm && day>=sd) || (month===em && day<=ed) || (month>sm && month<em)) return s;
+    }
+  }
+  return SIGNS[0];
+}
+
+function seededIndex(str, len){
+  let h = 0;
+  for(let i=0;i<str.length;i++){ h = (h*31 + str.charCodeAt(i)) >>> 0; }
+  return h % len;
+}
+
+function todayKey(){
+  const d = new Date();
+  return `${d.getFullYear()}-${d.getMonth()+1}-${d.getDate()}`;
+}
+
+// ---------- wheel build ----------
+const wedgesG = document.getElementById('wedges');
+const cx=150, cy=150, rOuter=148, rInner=108;
+SIGNS.forEach((s, i)=>{
+  const a0 = (i*30 - 90) * Math.PI/180;
+  const a1 = ((i+1)*30 - 90) * Math.PI/180;
+  const x0 = cx + rOuter*Math.cos(a0), y0 = cy + rOuter*Math.sin(a0);
+  const x1 = cx + rOuter*Math.cos(a1), y1 = cy + rOuter*Math.sin(a1);
+  const x0i = cx + rInner*Math.cos(a0), y0i = cy + rInner*Math.sin(a0);
+  const x1i = cx + rInner*Math.cos(a1), y1i = cy + rInner*Math.sin(a1);
+  const path = document.createElementNS('http://www.w3.org/2000/svg','path');
+  path.setAttribute('d', `M ${x0i} ${y0i} L ${x0} ${y0} A ${rOuter} ${rOuter} 0 0 1 ${x1} ${y1} L ${x1i} ${y1i} A ${rInner} ${rInner} 0 0 0 ${x0i} ${y0i} Z`);
+  path.setAttribute('class','wedge');
+  path.dataset.sign = s.name;
+  path.addEventListener('click', ()=>selectSign(s.name));
+  wedgesG.appendChild(path);
+
+  const amid = (a0+a1)/2;
+  const rMid = (rOuter+rInner)/2;
+  const tx = cx + rMid*Math.cos(amid), ty = cy + rMid*Math.sin(amid);
+  const text = document.createElementNS('http://www.w3.org/2000/svg','text');
+  text.setAttribute('x', tx); text.setAttribute('y', ty);
+  text.setAttribute('class','wedge-symbol');
+  text.dataset.sign = s.name;
+  text.textContent = s.glyph;
+  text.style.cursor='pointer';
+  text.addEventListener('click', ()=>selectSign(s.name));
+  wedgesG.appendChild(text);
+});
+
+let currentSign = null;
+
+function selectSign(name){
+  const sign = SIGNS.find(s=>s.name===name);
+  if(!sign) return;
+  currentSign = sign;
+
+  document.querySelectorAll('.wedge').forEach(w=>w.classList.toggle('active', w.dataset.sign===name));
+  document.querySelectorAll('.wedge-symbol').forEach(w=>w.classList.toggle('active', w.dataset.sign===name));
+
+  document.getElementById('centerGlyph').textContent = sign.glyph;
+  document.getElementById('centerName').textContent = sign.name;
+
+  const idx = SIGNS.findIndex(s=>s.name===name);
+  const rotorDeg = -(idx*30);
+  document.getElementById('wheelRotor').style.transform = `rotate(${rotorDeg}deg)`;
+  document.querySelectorAll('.wedge-symbol').forEach(t=>{
+    t.style.transform = `rotate(${-rotorDeg}deg)`;
+    t.style.transformOrigin = 'center';
+    t.style.transformBox = 'fill-box';
+  });
+
+  renderReading(sign);
+}
+
+function renderReading(sign){
+  document.getElementById('readingIntro').style.display='none';
+  const grid = document.getElementById('readingGrid');
+  grid.style.display='grid';
+  const key = todayKey() + sign.name;
+  const g = PHRASES.general[seededIndex(key+'g', PHRASES.general.length)];
+  const l = PHRASES.love[seededIndex(key+'l', PHRASES.love.length)];
+  const c = PHRASES.career[seededIndex(key+'c', PHRASES.career.length)];
+  grid.innerHTML = `
+    <div class="reading-card"><h3>General</h3><p>${g}</p></div>
+    <div class="reading-card"><h3>Connection</h3><p>${l}</p></div>
+    <div class="reading-card"><h3>Work</h3><p>${c}</p></div>
+  `;
+  const meta = document.getElementById('metaRow');
+  meta.style.display='flex';
+  meta.innerHTML = `
+    <div class="meta-item">Element<b>${sign.element}</b></div>
+    <div class="meta-item">Quality<b>${sign.quality}</b></div>
+    <div class="meta-item">Ruling planet<b>${sign.ruler}</b></div>
+    <div class="meta-item">Dates<b>${monthName(sign.start[0])} ${sign.start[1]} – ${monthName(sign.end[0])} ${sign.end[1]}</b></div>
+  `;
+}
+
+function monthName(m){
+  return ['','Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][m];
+}
+
+document.getElementById('chartBtn').addEventListener('click', ()=>{
+  const val = document.getElementById('bday').value;
+  if(!val) return;
+  const [y,m,d] = val.split('-').map(Number);
+  const sign = dateToSign(m,d);
+  selectSign(sign.name);
+});
+
+// ---------- moon phase ----------
+function moonPhase(date){
+  const synodic = 29.53058867;
+  const ref = Date.UTC(2000,0,6,18,14,0);
+  const diffDays = (date.getTime() - ref) / 86400000;
+  let phase = (diffDays % synodic) / synodic;
+  if(phase < 0) phase += 1;
+  return phase; // 0 = new, 0.5 = full
+}
+function describePhase(p){
+  if(p < 0.03 || p > 0.97) return ['New Moon', 'The sky is dark — a quiet moment to begin something small.'];
+  if(p < 0.22) return ['Waxing Crescent', 'A sliver of light is returning. Early effort compounds now.'];
+  if(p < 0.28) return ['First Quarter', 'Half-lit, half-decided — a natural point to choose a direction.'];
+  if(p < 0.47) return ['Waxing Gibbous', 'Nearly full. Momentum is doing more of the work than you are.'];
+  if(p < 0.53) return ['Full Moon', 'Everything is visible tonight, including what you\'d rather not look at.'];
+  if(p < 0.72) return ['Waning Gibbous', 'Light is receding gently. A good stretch for finishing, not starting.'];
+  if(p < 0.78) return ['Last Quarter', 'Halfway to dark — a fair point to let something go.'];
+  return ['Waning Crescent', 'Nearly dark. Rest counts as progress right now.'];
+}
+(function initMoon(){
+  const p = moonPhase(new Date());
+  const [name, detail] = describePhase(p);
+  document.getElementById('moonPhaseName').textContent = name;
+  document.getElementById('moonPhaseDetail').textContent = detail;
+  const shadow = document.getElementById('moonShadow');
+  // simple illumination visual: shift a dark disc horizontally based on phase
+  const illumFraction = (1 - Math.cos(p*2*Math.PI)) / 2; // 0 new .. 1 full
+  const offset = (1-illumFraction) * 64;
+  const dir = p < 0.5 ? 1 : -1;
+  shadow.style.clipPath = `inset(0 0 0 ${illumFraction*100}%)`;
+  if(dir < 0){ shadow.style.left='auto'; shadow.style.right='0'; shadow.style.clipPath = `inset(0 ${illumFraction*100}% 0 0)`; }
+})();
+
+// ---------- compatibility ----------
+const compatA = document.getElementById('compatA');
+const compatB = document.getElementById('compatB');
+SIGNS.forEach(s=>{
+  const o1 = document.createElement('option'); o1.value = s.name; o1.textContent = `${s.glyph} ${s.name}`;
+  const o2 = o1.cloneNode(true);
+  compatA.appendChild(o1); compatB.appendChild(o2);
+});
+compatB.selectedIndex = 1;
+
+document.getElementById('compatBtn').addEventListener('click', ()=>{
+  const a = SIGNS.find(s=>s.name===compatA.value);
+  const b = SIGNS.find(s=>s.name===compatB.value);
+  const key1 = `${a.element}-${b.element}`;
+  const key2 = `${b.element}-${a.element}`;
+  const entry = COMPAT_MATRIX[key1] || COMPAT_MATRIX[key2];
+  const result = document.getElementById('compatResult');
+  result.classList.add('show');
+  document.getElementById('compatScore').textContent = `${entry[0]}%`;
+  document.getElementById('compatText').textContent = entry[1];
+  requestAnimationFrame(()=>{
+    document.getElementById('compatBarFill').style.width = entry[0] + '%';
+  });
+});
+
+// ---------- background stars ----------
+(function initStars(){
+  const container = document.getElementById('stars');
+  const count = window.innerWidth < 640 ? 60 : 120;
+  for(let i=0;i<count;i++){
+    const s = document.createElement('div');
+    s.className='star';
+    const size = Math.random()*2 + 0.5;
+    s.style.width = size+'px';
+    s.style.height = size+'px';
+    s.style.top = Math.random()*100+'vh';
+    s.style.left = Math.random()*100+'vw';
+    s.style.setProperty('--dur', (Math.random()*4+2)+'s');
+    s.style.animationDelay = (Math.random()*4)+'s';
+    container.appendChild(s);
+  }
+})();
+
+// select today's sign by default (using today's date, just to seed the view)
+selectSign(dateToSign(new Date().getMonth()+1, new Date().getDate()).name);
+</script>
+
+</body>
+</html>
